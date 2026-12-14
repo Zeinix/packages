@@ -35,6 +35,11 @@ boot() {
                 logger -t "$NAME" "GPS GPIO setup skipped: GPIO${GPIO_RST} is DAT1 of the SDIO radio's bus"
                 return 0
             fi
+            # The Heltec HT-HC01P uses GPIO25 as the MM6108 SPI IRQ line.
+            if heltec_hc01p_profile; then
+                logger -t "$NAME" "GPS GPIO setup skipped: GPIO${GPIO_RST} is the HT-HC01P radio IRQ"
+                return 0
+            fi
             # Supported SPI profiles and non-Raven Pi 4/CM4 carriers assume
             # Seeed wiring even when the HAT has no programmed EEPROM.
             if ! detect_wm1302 && ! spi_profile && ! pi4_or_cm4; then
@@ -46,6 +51,10 @@ boot() {
         wm1302)
             if sdio_profile; then
                 logger -t "$NAME" "ERROR: WM1302 GPS_RST (GPIO${GPIO_RST}) is DAT1 of the SDIO radio's bus; set gpsd.core.board=none"
+                return 1
+            fi
+            if heltec_hc01p_profile; then
+                logger -t "$NAME" "ERROR: WM1302 GPS_RST (GPIO${GPIO_RST}) is the HT-HC01P radio IRQ; set gpsd.core.board=none"
                 return 1
             fi
             ;;
@@ -108,6 +117,15 @@ sdio_profile() {
     find "$DT_PATH" -name 'mm*_sdio@*' -print -quit 2>/dev/null | grep -q .
 }
 
+# The Heltec HT-HC01P HAT (MMECH06/EKH01 pinout) wires the MM6108 SPI IRQ to
+# GPIO25 and its reset to GPIO5. Driving GPIO25 as the WM1302 GPS reset would
+# take the radio's interrupt line.
+heltec_hc01p_profile() {
+    case "$(board_name)" in
+        bcm2710,heltec-hc01p-spi|bcm2711,heltec-hc01p-spi) return 0;;
+    esac
+    return 1
+}
 # EEPROM identity remains sufficient on other supported Raspberry Pi profiles.
 detect_wm1302() {
     local vendor product

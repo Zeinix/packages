@@ -15,6 +15,8 @@ fix_bcf_default() {
 	config_get type "$config" type
 	[ "morse" = "$type" ] || return 1
 
+	local bcf="" ext_xtal=1
+
 	# Determine the correct BCF file based on the board name
 	# board_name is defined in /lib/functions.sh
 	# You can find the board name by running `cat /tmp/sysinfo/board_name`
@@ -55,6 +57,13 @@ fix_bcf_default() {
 		morse,ekh01)
 			bcf=bcf_fgh100mhaamd.bin
 		;;
+		# Heltec HT-HC01P V2 HAT (MMECH06/EKH01 pinout). Heltec's own image
+		# runs it with this BCF and without the external-XTAL init sequence.
+		bcm2710,heltec-hc01p-spi|\
+		bcm2711,heltec-hc01p-spi)
+			bcf=bcf_HC01P-V2.bin
+			ext_xtal=0
+		;;
 	esac
 
 	if [ ! -f /tmp/openmanet-restored-wireless ]; then
@@ -73,7 +82,7 @@ fix_bcf_default() {
 	# rewrite drops it. Keyed off the kmod's modules.d file so it only
 	# applies to images shipping the mm6108 driver.
 	if [ -f /etc/modules.d/mm6108 ]; then
-		set_hardware_default "wireless.$config.enable_ext_xtal_init" 1
+		set_hardware_default "wireless.$config.enable_ext_xtal_init" "$ext_xtal"
 	fi
 
 	[ -n "$bcf" ] || return 0
